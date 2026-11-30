@@ -25,6 +25,7 @@ severity, a one-line summary of the threat, and a link to the full security repo
 ```bash
 npx @mondoohq/skillcheck            # scan every detected agent
 npx @mondoohq/skillcheck --verbose  # include content hashes and report URLs
+npx @mondoohq/skillcheck --offline  # scan without querying the Mondoo database
 ```
 
 Agents also load skills and instructions from the project you open. Add `--project` to scan
@@ -107,7 +108,10 @@ For each detected agent, skillcheck:
    name that isn't a valid slug, or images and references an installer didn't copy. These
    are shown but never change the exit code: a malformed skill is not a malicious one.
 
-Only hashes are sent, never skill contents. See
+Only hashes are sent, never skill contents. To send nothing at all, pass `--offline` or
+set the `SKILLCHECK_OFFLINE` environment variable: the scan runs fully locally, skips the
+database lookup (step 3), and reports each skill as `not checked` instead of clean. The
+exit code is unchanged — an unchecked skill never fails the scan. See
 [supported agents](https://github.com/mondoohq/skillcheck/blob/main/docs/supported-agents.md)
 for where skillcheck looks for each agent.
 

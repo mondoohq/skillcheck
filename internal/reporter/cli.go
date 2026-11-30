@@ -41,6 +41,10 @@ func (r *CLIReporter) Report(result *ScanResult) error {
 		fmt.Fprintf(r.Writer, "%s %d skill(s) do not follow the Agent Skills specification (https://agentskills.io/specification)\n",
 			r.colorize("!", "yellow"), n)
 	}
+	if n := result.SkillsNotChecked(); n > 0 {
+		fmt.Fprintf(r.Writer, "%s %d skill(s) not checked against the Mondoo database (offline)\n",
+			r.colorize("!", "yellow"), n)
+	}
 
 	if result.HasCriticalOrHigh() {
 		fmt.Fprintln(r.Writer, r.colorize("FAIL", "red")+" — critical or high-risk findings detected")
@@ -65,6 +69,11 @@ func (r *CLIReporter) printAgent(agent *AgentResult) {
 			hashSuffix := ""
 			if skill.Hash != "" {
 				hashSuffix = " " + r.colorize(skill.Hash[:12], "dim")
+			}
+			if skill.Status == "skipped" {
+				// The lookup did not run, so do not show a clean check.
+				icon = r.colorize("○", "dim")
+				hashSuffix += " " + r.colorize("(not checked)", "dim")
 			}
 			fmt.Fprintf(r.Writer, "    %s %s%s\n", icon, skill.Name, hashSuffix)
 

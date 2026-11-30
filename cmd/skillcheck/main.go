@@ -32,6 +32,7 @@ func main() {
 	var jsonOutput bool
 	var noColor bool
 	var verbose bool
+	var offline bool
 	var project string
 
 	rootCmd := &cobra.Command{
@@ -44,7 +45,12 @@ func main() {
 				noColor = true
 			}
 
-			return runScan(jsonOutput, noColor, verbose, project)
+			// Detect SKILLCHECK_OFFLINE environment variable
+			if _, ok := os.LookupEnv("SKILLCHECK_OFFLINE"); ok {
+				offline = true
+			}
+
+			return runScan(jsonOutput, noColor, verbose, offline, project)
 		},
 		SilenceUsage: true,
 	}
@@ -52,6 +58,7 @@ func main() {
 	rootCmd.Flags().BoolVar(&jsonOutput, "json", false, "Output results as JSON")
 	rootCmd.Flags().BoolVar(&noColor, "no-color", false, "Disable colored output")
 	rootCmd.Flags().BoolVar(&verbose, "verbose", false, "Show detailed output including hashes and URLs")
+	rootCmd.Flags().BoolVar(&offline, "offline", false, "Scan without querying the Mondoo database (nothing is sent over the network)")
 	rootCmd.Flags().StringVar(&project, "project", "", "Also scan a project directory: its skills (including .skill packages) and agent instruction files such as AGENTS.md and CLAUDE.md")
 
 	rootCmd.AddCommand(newValidateCmd())
@@ -256,7 +263,7 @@ func buildQuery(resource, configPath, field string) string {
 	return fmt.Sprintf(`%s(configPath: %q).%s`, resource, configPath, field)
 }
 
-func runScan(jsonOutput, noColor, verbose bool, project string) error {
+func runScan(jsonOutput, noColor, verbose, offline bool, project string) error {
 	if !jsonOutput {
 		fmt.Println(colorLogo(noColor))
 		fmt.Println()
@@ -269,6 +276,7 @@ func runScan(jsonOutput, noColor, verbose bool, project string) error {
 	defer eng.Close()
 
 	client := mondoo.NewClient()
+	client.Offline = offline
 	result := &reporter.ScanResult{}
 
 	home, err := os.UserHomeDir()
@@ -404,7 +412,8 @@ func runScan(jsonOutput, noColor, verbose bool, project string) error {
 // checkSkill hashes a skill, looks the hash up in the risk database, and runs
 // the specification checks. archive is the .skill package the skill was read
 // from, if any. Like the rest of the scan it fails open: a skill the database
-// does not know stays "unknown", which never fails the scan.
+// does not know stays "unknown", which never fails the scan. With an offline
+// client the lookup is skipped and the skill is "skipped", never "unknown".
 func checkSkill(client *mondoo.Client, specs *specChecker, name, content, source, archive string) reporter.SkillResult {
 	hash := ""
 	if content != "" {
@@ -423,7 +432,10 @@ func checkSkill(client *mondoo.Client, specs *specChecker, name, content, source
 		sr.Spec = specs.findings(source)
 	}
 	if hash != "" {
-		if resp, _ := client.SearchByHash(hash); resp != nil && len(resp.Reports) > 0 {
+		if client.Offline {
+			// "unknown" renders as clean, so say the lookup did not run.
+			sr.Status = "skipped"
+		} else if resp, _ := client.SearchByHash(hash); resp != nil && len(resp.Reports) > 0 {
 			report := resp.Reports[0]
 			sr.Status = report.Status
 			sr.RiskScore = report.RiskScore
