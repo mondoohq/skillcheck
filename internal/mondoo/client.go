@@ -48,6 +48,7 @@ type SkillReport struct {
 type Client struct {
 	BaseURL    string
 	HTTPClient *http.Client
+	Offline    bool // report-only mode: SearchByHash sends nothing and returns nil, nil
 }
 
 // NewClient creates a new Mondoo API client.
@@ -61,8 +62,13 @@ func NewClient() *Client {
 }
 
 // SearchByHash queries the Mondoo database for a skill by its content hash.
-// Returns nil, nil if the hash is not found or the API is unavailable.
+// Returns nil, nil if the hash is not found, the API is unavailable, or the
+// client is offline.
 func (c *Client) SearchByHash(hash string) (*SearchResponse, error) {
+	if c.Offline {
+		return nil, nil // offline — nothing is sent
+	}
+
 	u := fmt.Sprintf("%s%s?q=%s", c.BaseURL, searchPath, url.QueryEscape(hash))
 
 	resp, err := c.HTTPClient.Get(u)

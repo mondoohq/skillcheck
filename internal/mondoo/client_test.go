@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 )
 
@@ -116,6 +117,34 @@ func TestSearchByHash_APIUnavailable(t *testing.T) {
 	}
 	if resp != nil {
 		t.Errorf("should return nil when API unavailable")
+	}
+}
+
+// An offline client sends nothing: the endpoint is never reached, and the
+// result is the same fail-open nil, nil as for an unavailable API.
+func TestSearchByHash_Offline(t *testing.T) {
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		t.Error("request reached the endpoint despite Offline")
+	}))
+	defer server.Close()
+
+	client := &Client{
+		BaseURL:    server.URL,
+		HTTPClient: server.Client(),
+		Offline:    true,
+	}
+
+	resp, err := client.SearchByHash("1e85f6f9686e145aca4a124e3b704b9bbea9aa87e08515c1e352eee70f6e6e7a")
+	if err != nil {
+		t.Fatalf("should fail open, got error: %v", err)
+	}
+	if resp != nil {
+		t.Errorf("should return nil when offline, got %+v", resp)
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("endpoint was hit %d time(s), want 0", n)
 	}
 }
 

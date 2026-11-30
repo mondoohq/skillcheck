@@ -23,7 +23,7 @@ type SkillResult struct {
 	Name        string  `json:"name"`
 	Hash        string  `json:"hash"`
 	Source      string  `json:"source,omitempty"`
-	Status      string  `json:"status,omitempty"`      // affected, clean, unknown
+	Status      string  `json:"status,omitempty"`      // affected, clean, unknown, skipped
 	RiskScore   float64 `json:"riskScore,omitempty"`   // 0-100
 	TopSeverity string  `json:"topSeverity,omitempty"` // critical, high, medium, low
 	Summary     string  `json:"summary,omitempty"`
@@ -120,6 +120,20 @@ func (r *ScanResult) SkillsWithSpecFindings() int {
 	for _, agent := range r.Agents {
 		for _, skill := range agent.Skills {
 			if len(skill.Spec) > 0 {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// SkillsNotChecked returns the number of skills whose risk database lookup was
+// skipped, so their status says nothing about whether they are clean.
+func (r *ScanResult) SkillsNotChecked() int {
+	n := 0
+	for _, agent := range r.Agents {
+		for _, skill := range agent.Skills {
+			if skill.Status == "skipped" {
 				n++
 			}
 		}

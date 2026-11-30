@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"go.mondoo.com/skillcheck/internal/engine"
@@ -194,6 +195,38 @@ func offlineClient(t *testing.T) *mondoo.Client {
 	c := mondoo.NewClient()
 	c.BaseURL = srv.URL
 	return c
+}
+
+// TestCheckSkillOffline pins what an offline scan reports for a skill. The
+// lookup does not run, so the status is "skipped", never "unknown", which the
+// report renders as clean. checkSkill is the call both scan paths share (the
+// agent loop and --project), so this holds for both.
+func TestCheckSkillOffline(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		t.Error("request reached the risk database despite Offline")
+	}))
+	t.Cleanup(srv.Close)
+	c := mondoo.NewClient()
+	c.BaseURL = srv.URL
+	c.Offline = true
+
+	eng := newEngine(t)
+	// A source that is not a SKILL.md runs no spec check, so only the lookup is in play.
+	sr := checkSkill(c, newSpecChecker(eng), "s", "content", "/x/notes.md", "")
+	if sr.Status != "skipped" {
+		t.Errorf("status = %q, want %q", sr.Status, "skipped")
+	}
+	if sr.Hash == "" {
+		t.Error("an offline scan still hashes the skill")
+	}
+	if sr.URL == "" {
+		t.Error("an offline scan keeps the local skill URL")
+	}
+	if n := hits.Load(); n != 0 {
+		t.Errorf("risk database was hit %d time(s), want 0", n)
+	}
 }
 
 func writeTestFile(t *testing.T, path, content string) {
