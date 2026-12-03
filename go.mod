@@ -3,7 +3,7 @@ module go.mondoo.com/skillcheck
 go 1.26.8
 
 require (
-	github.com/charmbracelet/lipgloss v1.1.0
+	github.com/charmbracelet/lipgloss v1.1.1
 	github.com/mattn/go-isatty v0.0.24
 	github.com/muesli/termenv v0.16.0
 	github.com/rs/zerolog v1.35.1
