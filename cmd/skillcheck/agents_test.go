@@ -259,7 +259,7 @@ func TestScanProject(t *testing.T) {
 		if r.Hash == "" {
 			t.Errorf("instruction file %s has no hash", r.Name)
 		}
-		rules = append(rules, r.Name+"="+r.Agent)
+		rules = append(rules, filepath.ToSlash(r.Name)+"="+r.Agent)
 	}
 	sort.Strings(rules)
 	want := []string{".cursor/rules/style.mdc=cursor", "AGENTS.md=", "services/api/CLAUDE.md=claude.code"}

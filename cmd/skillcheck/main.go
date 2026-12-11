@@ -345,15 +345,10 @@ func runScan(jsonOutput, noColor, verbose bool, project string) error {
 					if rule == nil {
 						continue
 					}
-					content := getString(rule, "content")
-					hash := ""
-					if content != "" {
-						hash = hasher.Content(content)
-					}
 					agentResult.Rules = append(agentResult.Rules, reporter.RuleResult{
 						Name:   getString(rule, "name"),
 						Source: getString(rule, "source"),
-						Hash:   hash,
+						Hash:   hashOrEmpty(getString(rule, "content")),
 					})
 				}
 
@@ -401,15 +396,20 @@ func runScan(jsonOutput, noColor, verbose bool, project string) error {
 	return nil
 }
 
+// hashOrEmpty hashes content, or returns "" when there is none.
+func hashOrEmpty(content string) string {
+	if content == "" {
+		return ""
+	}
+	return hasher.Content(content)
+}
+
 // checkSkill hashes a skill, looks the hash up in the risk database, and runs
 // the specification checks. archive is the .skill package the skill was read
 // from, if any. Like the rest of the scan it fails open: a skill the database
 // does not know stays "unknown", which never fails the scan.
 func checkSkill(client *mondoo.Client, specs *specChecker, name, content, source, archive string) reporter.SkillResult {
-	hash := ""
-	if content != "" {
-		hash = hasher.Content(content)
-	}
+	hash := hashOrEmpty(content)
 	sr := reporter.SkillResult{
 		Name:   name,
 		Hash:   hash,
@@ -470,12 +470,8 @@ func scanProject(eng *engine.Engine, client *mondoo.Client, specs *specChecker, 
 		if rel, err := filepath.Rel(abs, path); err == nil {
 			name = rel
 		}
-		hash := ""
-		if content := getString(file, "content"); content != "" {
-			hash = hasher.Content(content)
-		}
 		pr.Rules = append(pr.Rules, reporter.RuleResult{
-			Name: name, Source: path, Hash: hash, Agent: getString(file, "agent"),
+			Name: name, Source: path, Hash: hashOrEmpty(getString(file, "content")), Agent: getString(file, "agent"),
 		})
 	}
 	return pr, nil
@@ -526,48 +522,29 @@ func (c *specChecker) findingsFor(path string) []reporter.SpecFinding {
 
 // queryResourceList executes an MQL query that returns a list of resources
 // (e.g., "claude.code.skills") and returns the raw list.
-func queryResourceList(eng *engine.Engine, query string) []interface{} {
+func queryResourceList(eng *engine.Engine, query string) []any {
 	rawData, err := eng.ExecSingle(query)
-	if err != nil || rawData == nil || rawData.Value == nil {
+	if err != nil || rawData == nil {
 		return nil
 	}
-	list, ok := rawData.Value.([]interface{})
-	if !ok {
-		return nil
-	}
+	list, _ := rawData.Value.([]any)
 	return list
 }
 
-// Helper functions for extracting typed values from maps
+// Helper functions for extracting typed values from maps. A missing, nil or
+// differently typed value yields the zero value.
 
-func extractMap(v interface{}) map[string]interface{} {
-	m, ok := v.(map[string]interface{})
-	if !ok {
-		return nil
-	}
+func extractMap(v any) map[string]any {
+	m, _ := v.(map[string]any)
 	return m
 }
 
-func getString(m map[string]interface{}, key string) string {
-	v, ok := m[key]
-	if !ok || v == nil {
-		return ""
-	}
-	s, ok := v.(string)
-	if !ok {
-		return ""
-	}
+func getString(m map[string]any, key string) string {
+	s, _ := m[key].(string)
 	return s
 }
 
-func getBool(m map[string]interface{}, key string) bool {
-	v, ok := m[key]
-	if !ok || v == nil {
-		return false
-	}
-	b, ok := v.(bool)
-	if !ok {
-		return false
-	}
+func getBool(m map[string]any, key string) bool {
+	b, _ := m[key].(bool)
 	return b
 }
