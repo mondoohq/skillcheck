@@ -29,8 +29,8 @@ func (r *CLIReporter) Report(result *ScanResult) error {
 
 	fmt.Fprintf(r.Writer, "Detected %d agent(s)\n\n", len(result.Agents))
 
-	for _, agent := range result.Agents {
-		r.printAgent(&agent)
+	for i := range result.Agents {
+		r.printAgent(&result.Agents[i])
 	}
 
 	// Summary
@@ -125,11 +125,11 @@ func (r *CLIReporter) printAgent(agent *AgentResult) {
 			if rule.Hash != "" {
 				hashSuffix = " " + r.colorize(rule.Hash[:12], "dim")
 			}
-			agent := ""
+			agentSuffix := ""
 			if rule.Agent != "" {
-				agent = " " + r.colorize("("+rule.Agent+")", "dim")
+				agentSuffix = " " + r.colorize("("+rule.Agent+")", "dim")
 			}
-			fmt.Fprintf(r.Writer, "    → %s%s%s\n", rule.Name, agent, hashSuffix)
+			fmt.Fprintf(r.Writer, "    → %s%s%s\n", rule.Name, agentSuffix, hashSuffix)
 		}
 	}
 
